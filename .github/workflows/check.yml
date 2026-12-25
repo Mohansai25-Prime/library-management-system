@@ -1,5 +1,9 @@
 name: Verify library
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -7,19 +11,37 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
           cache: maven
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Test the loan workflow
-        run: mvn --batch-mode --no-transfer-progress test
+      - name: Test and package the Spring Boot API
+        run: mvn --batch-mode --no-transfer-progress verify
       - name: Build the React client
         working-directory: frontend
         run: npm install --no-audit --no-fund && npm run build
+      - name: Check the app in Chrome
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts --prefix "$RUNNER_TEMP/ui" playwright@1.56.1
+          export NODE_PATH="$RUNNER_TEMP/ui/node_modules"
+          java -jar target/library-management-1.0.0.jar > "$RUNNER_TEMP/api.log" 2>&1 &
+          npm --prefix frontend run dev &
+          curl --retry 20 --retry-delay 2 --retry-connrefused -fsS http://127.0.0.1:8080/books
+          curl --retry 10 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:5173/ > /dev/null
+          node loans.cjs
+      - name: Save browser previews
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: library-preview
+          path: '*.png'
+          retention-days: 3
+          if-no-files-found: ignore

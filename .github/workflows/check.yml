@@ -45,3 +45,63 @@ jobs:
           path: '*.png'
           retention-days: 3
           if-no-files-found: ignore
+
+  demo:
+    name: Test the interactive demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Build for the Pages project path
+        working-directory: frontend
+        run: |
+          npm install --no-audit --no-fund
+          npm run build -- --mode demo --base /library-management-system/
+      - name: Exercise both roles on desktop and mobile
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts --prefix "$RUNNER_TEMP/ui" playwright@1.56.1
+          export NODE_PATH="$RUNNER_TEMP/ui/node_modules"
+          mkdir -p site
+          cp -r frontend/dist site/library-management-system
+          python3 -m http.server 8820 --bind 127.0.0.1 --directory site &
+          curl --retry 5 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:8820/library-management-system/ > /dev/null
+          node demo.cjs
+      - name: Save demo previews
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: demo-preview
+          path: 'demo-*.png'
+          retention-days: 3
+          if-no-files-found: ignore
+      - name: Upload the tested React build
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5.0.1
+        with:
+          path: frontend/dist
+
+  deploy:
+    name: Publish the library demo
+    needs: [check, demo]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5.0.1

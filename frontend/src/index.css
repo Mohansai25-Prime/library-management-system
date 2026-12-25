@@ -1,0 +1,40 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  font: 1rem/1.5 "Segoe UI", system-ui, sans-serif;
+  background: linear-gradient(135deg, #0f172a, #020617);
+  color: #f8fafc;
+}
+main { width: min(1120px, 92%); margin: 0 auto; padding: 48px 0; }
+.login { max-width: 400px; padding-top: 12vh; }
+h1, h2, h3, p { margin: .4rem 0; }
+h1 { font-size: clamp(2rem, 5vw, 3.25rem); letter-spacing: -.04em; }
+h2 { margin: 1rem 0; }
+small, summary { color: #e7d3a7; font-weight: 650; letter-spacing: .06em; }
+p, th, label { color: #b8c5d9; }
+[role="alert"] { color: #ffb4a6; padding: .6rem 0; }
+.header, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.header { justify-content: space-between; margin-bottom: 1rem; }
+form, .books-grid { display: grid; gap: 1rem; margin: 1.25rem 0; }
+.books-grid, .add-book form { grid-template-columns: repeat(auto-fill, minmax(min(100%, 235px), 1fr)); }
+input, button { font: inherit; padding: .62rem .9rem; border-radius: 9px; }
+input { display: block; color: white; background: #0f172a; border: 1px solid #42526b; max-width: 100%; }
+label input { width: 100%; margin-top: .3rem; }
+summary, button { cursor: pointer; }
+button { background: #e7d3a7; color: #0f172a; border: 1px solid transparent; font-weight: 600; }
+button:hover { background: #f5e6c6; }
+button.secondary { background: transparent; border-color: #64748b; color: white; }
+button:disabled { cursor: default; opacity: .6; }
+section { margin: 2rem 0; }
+.book-card, .table-container, .add-book {
+  background: #020617; border: 1px solid #26374c; padding: 1.25rem; border-radius: 14px;
+}
+.book-card { overflow-wrap: anywhere; }
+.book-card img { display: block; height: 180px; object-fit: contain; width: 100%; margin-bottom: 1rem; }
+.book-card button { width: 100%; margin-top: 1rem; }
+.add-book button { align-self: end; }
+.table-container { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: .85rem; }
+td { border-top: 1px solid #1e293b; }

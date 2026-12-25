@@ -45,18 +45,18 @@ async function checkLoans() {
     assert.equal(await reader.locator("summary").count(), 0);
     await reader.getByLabel("Search books").fill("Odyssey");
     await button(reader, "Request book").click();
-    await reader.getByRole("cell", {name:"REQUESTED"}).waitFor();
+    await reader.getByRole("cell", {name:"REQUESTED", exact:true}).waitFor();
     await refresh(staff);
     await button(staff, "Approve").click();
     await staff.getByText("Available copies · 0").waitFor();
-    await staff.getByRole("cell", {name:"APPROVED"}).waitFor();
+    await staff.getByRole("cell", {name:"APPROVED", exact:true}).waitFor();
     await staff.screenshot({path:"library.png", fullPage:true});
     await refresh(reader);
-    await reader.getByRole("cell", {name:"APPROVED"}).waitFor();
+    await reader.getByRole("cell", {name:"APPROVED", exact:true}).waitFor();
     await reader.screenshot({path:"mobile-library.png"});
     assert.ok(await reader.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await button(staff, "Return").click();
-    await staff.getByRole("cell", {name:"RETURNED"}).waitFor();
+    await staff.getByRole("cell", {name:"RETURNED", exact:true}).waitFor();
     await refresh(reader);
     await reader.getByText("Available copies · 1").waitFor();
     await button(reader,"Sign out").click();
@@ -65,7 +65,7 @@ async function checkLoans() {
     await button(reader,"Sign in").click();
     await reader.getByRole("heading", {name:"Catalogue"}).waitFor();
     await reader.reload();
-    await reader.getByRole("cell", {name:"RETURNED"}).waitFor();
+    await reader.getByRole("cell", {name:"RETURNED", exact:true}).waitFor();
     assert.deepEqual(errors, []);
     console.log("Passed librarian and reader flows, inventory, sign-in and mobile layout.");
   } catch (error) {

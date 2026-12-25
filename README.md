@@ -1,8 +1,19 @@
 # Library Management System
 
+[![Library desk checks](https://github.com/Mohansai25-Prime/library-management-system/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/Mohansai25-Prime/library-management-system/actions/workflows/check.yml)
+
 A Spring Boot API and React app for tracking a library’s available copies and reader loans. I built the project during my Java full-stack internship. This edition runs locally with an in-memory database or a separate MySQL database.
 
 **Java 17 · Spring Boot · Spring Data JPA · React · Vite · H2 / MySQL**
+
+![Library desk desktop preview](library.png)
+
+<details>
+<summary>View the mobile layout</summary>
+
+<img src="mobile-library.png" width="310" alt="Library desk phone preview">
+
+</details>
 
 ## How a loan works
 
@@ -60,5 +71,6 @@ Keep credentials outside the repository. This is a local learning project. The f
 - [Controllers](src/main/java/com/library/librarymanagement/controller) handle registration, sessions, catalogue queries and loans.
 - [React components](frontend/src) render the catalogue, reader history and librarian controls.
 - [Loan integration test](src/test/java/com/library/librarymanagement/LibraryFlowTest.java) checks permissions, duplicate requests, repeated returns and copy counts.
+- [Chrome test](loans.cjs) uses two browser sessions to check registration, search, checkout, return and sign-in on desktop and mobile.
 
-Run `mvn test` from the root and `npm run build` from `frontend` after installing the client dependencies.
+Run `mvn test` from the root and `npm run build` from `frontend` after installing the client dependencies. The [automated checks](https://github.com/Mohansai25-Prime/library-management-system/actions/workflows/check.yml) run the packaged API against H2 and open the React client in Chrome.

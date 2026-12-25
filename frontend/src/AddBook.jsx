@@ -1,4 +1,4 @@
-export default function AddBook({ run, busy }) {
+export default function AddBook({ run, busy, allowCover = true }) {
   async function addBook(event) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -15,7 +15,7 @@ export default function AddBook({ run, busy }) {
         <label>Author<input name="author" required /></label>
         <label>Category<input name="category" /></label>
         <label>Copies<input type="number" min="1" name="quantity" defaultValue="1" required /></label>
-        <label>Cover URL (optional)<input type="url" name="imageUrl" maxLength="255" /></label>
+        {allowCover && <label>Cover URL (optional)<input type="url" name="imageUrl" maxLength="255" /></label>}
         <button disabled={busy}>Add book</button>
       </form>
     </details>

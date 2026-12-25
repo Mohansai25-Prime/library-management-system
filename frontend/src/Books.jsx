@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-export default function Books({ books, requests, user, busy, run }) {
+export default function Books({ books, requests, user, busy, run, canRequest = true }) {
   const [query, setQuery] = useState("");
   const matches = books.filter(book =>
     [book.title, book.author, book.category].join(" ").toLowerCase().includes(query.trim().toLowerCase())
@@ -28,11 +28,11 @@ export default function Books({ books, requests, user, busy, run }) {
               <h3>{book.title}</h3>
               <p>{book.author}</p>
               <p>Available copies · {book.quantity}</p>
-              <button disabled={busy || !!loan || !book.quantity}
+              {canRequest && <button disabled={busy || !!loan || !book.quantity}
                 onClick={() => run("/borrow/request", "POST", {bookId: book.id})}>
                 {loan ? (loan.status === "REQUESTED" ? "Requested" : "On loan")
                   : book.quantity ? "Request book" : "Unavailable"}
-              </button>
+              </button>}
             </article>
           );
         })}

@@ -1,0 +1,58 @@
+.demo .role-switch {
+  display: flex;
+  padding: 4px;
+  border: 1px solid #405169;
+  border-radius: 12px;
+  background: #071122;
+}
+.demo .role-switch button { flex: 1; padding-inline: 1.3rem; }
+.demo button[aria-pressed="false"] { background: transparent; color: #c6d3e5; }
+.demo button[aria-pressed="false"]:hover, .demo .secondary:hover { background: #203149; }
+.demo :focus-visible { outline: 3px solid #78d5bf; outline-offset: 2px; }
+.demo .guide {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 15px 20px;
+  border: 1px solid #305250;
+  border-radius: 12px;
+  background: linear-gradient(105deg, #103237, #102034);
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+.demo .guide strong { color: #93ead3; }
+.demo .guide span { color: #bdd2d9; }
+.demo .guide p { margin: 3px 0 0; color: #f6f8fc; }
+.demo .guide button { flex: none; font-size: .82rem; border-color: #607d87; }
+.demo .totals { border-top: 0; border-bottom: 1px solid #334155; padding-block: 18px; }
+.demo .books-container .header { margin: 0; }
+.demo .books-container .header input { width: min(100%, 315px); }
+.demo .books-grid { margin-top: .65rem; }
+.demo .book-card { min-width: 0; }
+.demo .jacket span { max-width: 100%; }
+.demo .table-container td:first-child { overflow-wrap: anywhere; max-width: 22rem; }
+.demo th, .demo td { padding: .65rem .85rem; }
+.demo .table-container button { padding: .34rem .8rem; min-width: 87px; }
+.demo .table-container td:nth-child(4), .demo td:nth-child(5) { white-space: nowrap; }
+.demo .table-container .status { text-transform: lowercase; display: inline-block; }
+.demo .status::first-letter { text-transform: uppercase; }
+.demo .table-container td:first-child { color: #fff3d7; }
+.demo .book-card button:disabled { color: #9de0ce; background: #193e43; opacity: 1; }
+@media (max-width: 640px) {
+  .demo { padding-block: 20px; }
+  .demo .role-switch, .demo .books-container .header input { width: 100%; }
+  .demo .guide { display: grid; grid-template-columns: 1fr auto; padding: 12px; gap: 8px; font-size: .82rem; }
+  .demo .guide div { display: contents; }
+  .demo .guide span { display: none; }
+  .demo .guide strong::after { content: " · Sample data"; font-weight: 400; }
+  .demo .guide p { grid-column: 1/-1; grid-row: 2; margin: 0; }
+  .demo .guide button { padding: .45rem .65rem; }
+  .demo .totals { gap: 6px; padding: 12px 0; }
+  .demo .totals span { font-size: .74rem; }
+  .demo .table-container td { padding: 0; }
+  .demo .table-container td:first-child { max-width: none; }
+  .demo .table-container tr { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .demo .books-container .header h2 { margin: 0 0 .4rem; }
+  .demo .books-grid { margin-top: 1rem; }
+}

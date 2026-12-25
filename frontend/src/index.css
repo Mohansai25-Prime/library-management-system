@@ -38,3 +38,61 @@ section { margin: 2rem 0; }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: .85rem; }
 td { border-top: 1px solid #1e293b; }
+
+/* Library identity, catalogue covers and loan states */
+.identity, .mark, .totals, .totals span { display: flex; align-items: center; }
+.identity { gap: 12px; }
+.mark { gap: 3px; align-items: end; height: 21px; margin-right: 3px; }
+.mark i { width: 5px; height: 100%; border-radius: 1px; background: #e7d3a7; }
+.mark i:nth-child(2) { height: 75%; background: #65c7b1; }
+.mark i:last-child { transform: rotate(-15deg); margin-left: 2px; height: 90%; }
+.app { padding-block: 30px; }
+h1, h2 { font-family: Georgia, serif; font-weight: 500; line-height: 1.16; }
+h1 { margin-top: .75rem; }
+h2 { font-size: 1.85rem; }
+button { font-size: .9rem; }
+.totals { flex-wrap: wrap; gap: 12px 32px; padding: 12px 0; border-top: 1px solid #334155; }
+.totals span { gap: 8px; color: #b8c5d9; font-size: .94rem; }
+.totals b { font-size: 1.15rem; color: white; }
+.add-book { padding: 12px 18px; background: #101e33; border-color: #33445d; }
+summary { letter-spacing: .01em; }
+section { margin: 1.4rem 0; }
+.books-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 238px), 1fr)); }
+.book-card { display: flex; flex-direction: column; padding: 16px; background: #111d31; }
+.book-card p { margin: .1rem 0; font-size: .88rem; }
+.book-card h3 { margin: .3rem 0; }
+.book-card p:last-of-type { margin: auto 0 0; padding-top: .6rem; }
+.book-card small { font-size: .74rem; text-transform: uppercase; }
+.book-card button { margin-top: 12px; }
+.jacket {
+  width: 100%; height: 144px; display: flex; flex-direction: column; justify-content: center;
+  align-items: center; padding: 14px 16px 12px 25px; border-radius: 4px 8px 8px 4px;
+  box-shadow: inset 9px 0 #0002, inset 10px 0 #fff5; margin-bottom: 14px;
+  font-family: Georgia, serif; text-align: center; color: #fff7e3;
+  background: linear-gradient(124deg, #ffffff15, #0002), var(--cover);
+}
+.jacket span { font-size: 1.28rem; line-height: 1.15; max-height: 3.5em; overflow: hidden; }
+.jacket em { margin-top: 10px; padding-top: 9px; border-top: 1px solid #fff8; font-size: .78rem; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tone-0 { --cover: #185c5b; }
+.tone-1 { --cover: #89462c; }
+.tone-2 { --cover: #514279; }
+.tone-3 { --cover: #436039; }
+.table-container { padding: 0; background: #111d31; }
+.status { padding: 5px 8px; font-size: .71rem; font-weight: 650; border-radius: 5px; background: #283750; }
+.APPROVED { color: #87e3c7; background: #143d3d; }
+.REQUESTED { color: #f5d794; background: #493824; }
+@media (max-width: 640px) {
+  .header { gap: 6px; }
+  .actions, .header input { width: 100%; }
+  .actions button { flex: 1; }
+  .totals { gap: 12px; justify-content: space-between; }
+  .totals span { flex-direction: column; gap: 1px; font-size: .79rem; }
+  .table-container table, .table-container tbody { display: block; }
+  .table-container thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .table-container tr { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 14px; border-bottom: 1px solid #334155; }
+  .table-container td { padding: 0; font-size: .86rem; border: 0; overflow-wrap: anywhere; }
+  .table-container td:first-child { font-weight: bold; }
+  .table-container td:nth-child(2)::before { content: "Reader "; }
+  .table-container td:nth-child(4)::before { content: "Out "; }
+  .table-container td:nth-child(5)::before { content: "Returned "; }
+}

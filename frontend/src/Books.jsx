@@ -12,14 +12,18 @@ export default function Books({ books, requests, user, busy, run }) {
         <input type="search" placeholder="Title, author or category" aria-label="Search books"
           value={query} onChange={event => setQuery(event.target.value)} />
       </div>
-      {!matches.length && <p>{books.length ? "No matching books." : "No books yet."}</p>}
+      {!matches.length && <p>{books.length ? "No matching books." : user.librarian ? "Add your first title above to start the catalogue." : "The librarian hasn’t added any books yet."}</p>}
       <div className="books-grid">
         {matches.map(book => {
           const loan = requests.find(r => r.bookId === book.id && r.readerId === user.id
             && r.status !== "RETURNED");
           return (
             <article className="book-card" key={book.id}>
-              {book.imageUrl && <img src={book.imageUrl} alt="" referrerPolicy="no-referrer" />}
+              {book.imageUrl ? <img src={book.imageUrl} alt="" referrerPolicy="no-referrer" /> :
+                <div className={"jacket tone-" + ((book.id - 1) % 4)} aria-hidden="true">
+                  <span>{book.title}</span>
+                  <em>{book.author}</em>
+                </div>}
               <small>{book.category || "General"}</small>
               <h3>{book.title}</h3>
               <p>{book.author}</p>

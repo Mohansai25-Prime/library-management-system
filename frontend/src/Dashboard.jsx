@@ -38,7 +38,7 @@ export default function Dashboard({ user, setUser }) {
     <main className="app">
       <header className="header">
         <div>
-          <small>{user.librarian ? "LIBRARIAN" : "READER"} · {user.name}</small>
+          <small className="identity"><span className="mark" aria-hidden="true"><i/><i/><i/></span>{user.librarian ? "LIBRARIAN" : "READER"} · {user.name}</small>
           <h1>Library desk</h1>
         </div>
         <div className="actions">
@@ -46,6 +46,11 @@ export default function Dashboard({ user, setUser }) {
           <button className="secondary" onClick={() => run("/readers/logout", "POST")}>Sign out</button>
         </div>
       </header>
+      <div className="totals">
+        <span><b>{books.length}</b> Titles</span>
+        <span><b>{books.reduce((sum, b) => sum + b.quantity, 0)}</b> Available copies</span>
+        <span><b>{requests.filter(r => r.status === "APPROVED").length}</b> {user.librarian ? "On loan" : "My loans"}</span>
+      </div>
       {error && <p role="alert">{error}</p>}
       {user.librarian && <AddBook {...props} />}
       <Books {...props} />

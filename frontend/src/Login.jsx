@@ -21,7 +21,7 @@ export default function Login({ setUser }) {
 
   return (
     <main className="login">
-      <small>LIBRARY DESK</small>
+      <small className="identity"><span className="mark" aria-hidden="true"><i/><i/><i/></span>LIBRARY DESK</small>
       <h1>{registering ? "Create an account" : "Sign in"}</h1>
       <p>Local demo · The first account manages the catalogue. Later accounts are readers.</p>
       <form onSubmit={submit}>

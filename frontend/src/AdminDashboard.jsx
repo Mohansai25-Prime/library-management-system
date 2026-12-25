@@ -14,7 +14,7 @@ export default function AdminDashboard({ requests, books, user, busy, run }) {
               {[...requests].sort((a,b) => b.id - a.id).map(r => (
                 <tr key={r.id}>
                   <td>{titles.get(r.bookId)}</td><td>#{r.readerId}</td>
-                  <td>{r.status}</td><td>{r.borrowDate || "—"}</td><td>{r.returnDate || "—"}</td>
+                  <td><span className={"status " + r.status}>{r.status}</span></td><td>{r.borrowDate || "—"}</td><td>{r.returnDate || "—"}</td>
                   {user.librarian && <td>
                     {r.status === "REQUESTED" && <button disabled={busy}
                       onClick={() => run("/borrow/approve/" + r.id, "PUT")}>Approve</button>}

@@ -1,0 +1,25 @@
+name: Verify library
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test the loan workflow
+        run: mvn --batch-mode --no-transfer-progress test
+      - name: Build the React client
+        working-directory: frontend
+        run: npm install --no-audit --no-fund && npm run build

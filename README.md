@@ -2,11 +2,15 @@
 
 [![Library desk checks](https://github.com/Mohansai25-Prime/library-management-system/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/Mohansai25-Prime/library-management-system/actions/workflows/check.yml)
 
-A Spring Boot API and React app for tracking a library’s available copies and reader loans. I built the project during my Java full-stack internship. This edition runs locally with an in-memory database or a separate MySQL database.
+A Spring Boot API and React app for tracking a library’s available copies and reader loans. I built the project during my Java full-stack internship. The full app runs locally with Spring Boot and either H2 or MySQL.
 
 **Java 17 · Spring Boot · Spring Data JPA · React · Vite · H2 / MySQL**
 
-![Library desk desktop preview](library.png)
+**[Live demo](https://mohansai25-prime.github.io/library-management-system/)** · [Run the full app locally](#run-locally) · [Browse the API](src/main/java/com/library/librarymanagement/controller)
+
+The GitHub Pages demo runs the React interface with sample data in your browser tab. No account is needed. Your changes survive a refresh. Choose **Reset demo** to restore the sample library.
+
+[![Library desk desktop preview](library.png)](https://mohansai25-prime.github.io/library-management-system/)
 
 <details>
 <summary>View the mobile layout</summary>
@@ -14,6 +18,12 @@ A Spring Boot API and React app for tracking a library’s available copies and 
 <img src="mobile-library.png" width="310" alt="Library desk phone preview">
 
 </details>
+
+## Try the demo
+
+1. As **Reader**, search for *The Odyssey* and select **Request book**. One copy is still available.
+2. Switch to **Librarian** and approve the request for *The Odyssey*. The available count drops to zero.
+3. Select **Return** for the same book. Switch back to **Reader** to see the restored copy and the return date under **My loans**.
 
 ## How a loan works
 
@@ -23,7 +33,7 @@ A Spring Boot API and React app for tracking a library’s available copies and 
 | The librarian approves it | `APPROVED` | Decreases by one |
 | The librarian records a return | `RETURNED` | Increases by one |
 
-Approval and return each update both the loan and the book in one transaction. The API checks the librarian role, rejects a repeated return and records the dates of checkout and return.
+In the Spring Boot app, approval and return each update the loan and the book in one transaction. The API checks the librarian role, rejects a repeated return and records the dates of checkout and return.
 
 ## Run locally
 
@@ -64,12 +74,14 @@ The default H2 database resets when the Java process stops. For persistent stora
 | `LIBRARY_DB_USER` | A local user with access to that database |
 | `LIBRARY_DB_PASSWORD` | The password for that local user |
 
-Keep credentials outside the repository. This is a local learning project. The first-account setup and automatic schema updates are intended for a single development instance.
+Keep credentials outside the repository. The first-account setup and automatic schema updates are intended for a single development instance.
 
 ## Code and tests
 
 - [Controllers](src/main/java/com/library/librarymanagement/controller) handle registration, sessions, catalogue queries and loans.
 - [React components](frontend/src) render the catalogue, reader history and librarian controls.
+- [Demo state](frontend/src/demoState.js) keeps sample loans and inventory in session storage, separate from the Spring Boot API.
+- [Demo test](demo.cjs) checks both roles, stock, refresh and reset on desktop and mobile.
 - [Loan integration test](src/test/java/com/library/librarymanagement/LibraryFlowTest.java) checks permissions, duplicate requests, repeated returns and copy counts.
 - [Chrome test](loans.cjs) uses two browser sessions to check registration, search, checkout, return and sign-in on desktop and mobile.
 

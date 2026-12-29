@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -31,6 +32,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @AutoConfigureMockMvc
 class BorrowConcurrencyTest {
     @Autowired MockMvc mvc;
+    @Autowired JdbcTemplate jdbc;
     @Autowired BookRepository books;
     @Autowired BorrowRepository loans;
     private Long bookId;
@@ -180,6 +182,35 @@ class BorrowConcurrencyTest {
                 .andReturn().getResponse().getStatus()).isEqualTo(200);
         assertThat(books.findById(bookId).orElseThrow().getTitle()).isEqualTo("Odyssey");
         assertThat(copies()).isEqualTo(2);
+    }
+
+    @Test
+    void booksWithoutAnExplicitVersionCanStillBeCheckedOut() throws Exception {
+        jdbc.update("insert into book (title, author, quantity) values ('Legacy', 'Author', 3)");
+        Book existing = books.findAll().stream().filter(b -> "Legacy".equals(b.getTitle())).findFirst().orElseThrow();
+        bookId = existing.getId();
+        assertThat(existing.getVersion()).isZero();
+        assertThat(approve(pending(2))).isEqualTo(200);
+        assertThat(copies()).isEqualTo(2);
+        assertThat(books.findById(bookId).orElseThrow().getVersion()).isEqualTo(1L);
+    }
+
+    @Test
+    void stockEditsLeaveRoomForCheckedOutCopiesToReturn() throws Exception {
+        Long loan = pending(2);
+        assertThat(approve(loan)).isEqualTo(200);
+        Long version = books.findById(bookId).orElseThrow().getVersion();
+        String edit = """
+                {"title":"The Odyssey","author":"Homer","quantity":9999,"version":%d}
+                """.formatted(version);
+        assertThat(mvc.perform(put("/books/{id}", bookId).session(session(1, true))
+                .contentType(APPLICATION_JSON).content(edit)).andReturn().getResponse().getStatus()).isEqualTo(400);
+        assertThat(mvc.perform(put("/books/{id}", bookId).session(session(1, true))
+                .contentType(APPLICATION_JSON).content(edit.replace("9999", "9998")))
+                .andReturn().getResponse().getStatus()).isEqualTo(200);
+        assertThat(mvc.perform(put("/borrow/return/{id}", loan).session(session(1, true)))
+                .andReturn().getResponse().getStatus()).isEqualTo(200);
+        assertThat(copies()).isEqualTo(9999);
     }
 
     @Test

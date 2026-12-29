@@ -35,6 +35,15 @@ The GitHub Pages demo runs the React interface with sample data in your browser 
 
 In the Spring Boot app, approval and return each update the loan and the book in one transaction. The API checks the librarian role, rejects a repeated return and records the dates of checkout and return.
 
+The API locks the book while checking and saving a request. A second request for the same reader and book returns HTTP 409 while the first is pending or approved. The librarian can approve only one copy for that reader at a time. Returning it lets the reader borrow again.
+
+### Editing the catalogue
+
+- Add new books with a whole number of copies from 1 to 9,999. An existing title may have zero available copies. The limit of 9,999 includes copies currently on loan.
+- For `PUT /books/{id}`, fetch the latest book and include its `version` in the update. A stale version returns HTTP 409. Once a title has loan history, changing its available count requires the current version.
+- A book with loan history cannot be deleted. A simultaneous request and deletion cannot both succeed.
+- The dashboard sends the displayed account ID with each loan action. If another tab signs in as someone else, the API rejects the stale action and the dashboard returns to sign-in.
+
 ## Run locally
 
 Install JDK 17 or 21, Maven 3.9 and Node.js 22.12 or newer in the 22.x line.
@@ -83,6 +92,7 @@ Keep credentials outside the repository. The first-account setup and automatic s
 - [Demo state](frontend/src/demoState.js) keeps sample loans and inventory in session storage, separate from the Spring Boot API.
 - [Demo test](demo.cjs) checks both roles, stock, refresh and reset on desktop and mobile.
 - [Loan integration test](src/test/java/com/library/librarymanagement/LibraryFlowTest.java) checks permissions, duplicate requests, repeated returns and copy counts.
+- [Concurrency tests](src/test/java/com/library/librarymanagement/BorrowConcurrencyTest.java) cover competing requests, approval of the last copy, simultaneous deletion and borrowing, stale edits and account changes between tabs.
 - [Chrome test](loans.cjs) uses two browser sessions to check registration, search, checkout, return and sign-in on desktop and mobile.
 
 Run `mvn test` from the root and `npm run build` from `frontend` after installing the client dependencies. The [automated checks](https://github.com/Mohansai25-Prime/library-management-system/actions/workflows/check.yml) run the packaged API against H2 and open the React client in Chrome.

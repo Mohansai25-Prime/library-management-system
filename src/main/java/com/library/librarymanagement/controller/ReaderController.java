@@ -35,11 +35,15 @@ public class ReaderController {
     }
 
     private String email(Credentials input) {
-        if (input.email() == null || !input.email().contains("@") || input.password() == null
+        if (input.email() == null || input.password() == null
                 || input.password().getBytes(StandardCharsets.UTF_8).length > 72) {
             throw new ResponseStatusException(BAD_REQUEST);
         }
-        return input.email().trim().toLowerCase(Locale.ROOT);
+        String address = input.email().trim().toLowerCase(Locale.ROOT);
+        if (address.length() > 255 || !address.matches("[^@\\s]+@[^@\\s]+")) {
+            throw new ResponseStatusException(BAD_REQUEST);
+        }
+        return address;
     }
 
     private Account signIn(Reader reader, HttpSession session) {
@@ -52,7 +56,8 @@ public class ReaderController {
     @PostMapping("/register")
     public synchronized Account register(@RequestBody Credentials input, HttpSession session) {
         String email = email(input);
-        if (input.name() == null || input.name().isBlank() || input.password().length() < 8) {
+        if (input.name() == null || input.name().isBlank() || input.name().trim().length() > 80
+                || input.password().length() < 8 || input.password().isBlank()) {
             throw new ResponseStatusException(BAD_REQUEST);
         }
         if (repository.findByEmail(email) != null) throw new ResponseStatusException(CONFLICT);

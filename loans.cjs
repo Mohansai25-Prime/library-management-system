@@ -2,9 +2,11 @@ const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 
 async function checkLoans() {
-  const browser = await chromium.launch({ channel: "chrome" });
+  const browser = await chromium.launch(process.env.CHROME_BIN
+    ? { executablePath: process.env.CHROME_BIN } : { channel: "chrome" });
   const staff = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-  const reader = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const readerContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const reader = await readerContext.newPage();
   const errors = [];
   const button = (page, name) => page.getByRole("button", { name, exact: true });
   const refresh = async page => {
@@ -66,6 +68,17 @@ async function checkLoans() {
     await reader.getByRole("heading", {name:"Catalogue"}).waitFor();
     await reader.reload();
     await reader.getByRole("cell", {name:"RETURNED", exact:true}).waitFor();
+    // Two tabs share a session. An old dashboard must not write as a different account.
+    const secondTab = await readerContext.newPage();
+    await secondTab.goto("http://127.0.0.1:5173");
+    await button(secondTab, "Sign out").click();
+    await register(secondTab, "Casey");
+    await reader.getByLabel("Search books").fill("Odyssey");
+    await button(reader, "Request book").click();
+    await button(reader, "Sign in").waitFor();
+    await refresh(secondTab);
+    await secondTab.getByText("No requests yet.").waitFor();
+    await secondTab.close();
     assert.deepEqual(errors, []);
     console.log("Passed librarian and reader flows, inventory, sign-in and mobile layout.");
   } catch (error) {

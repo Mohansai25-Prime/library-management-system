@@ -1,10 +1,9 @@
-export async function api(path, method = "GET", body) {
+export async function api(path, method = "GET", body, accountId) {
+  const headers = {};
+  if (body) headers["Content-Type"] = "application/json";
+  if (accountId != null) headers["X-Library-Account"] = String(accountId);
   const response = await fetch("/api" + path, {
-    method,
-    ...(body && {
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body)
-    })
+    method, headers, body: body ? JSON.stringify(body) : undefined
   });
   if (!response.ok) {
     const messages = {
@@ -14,7 +13,9 @@ export async function api(path, method = "GET", body) {
       409: path === "/readers/register" ? "This email is already registered."
         : "The loan or availability has changed. Refresh the list and try again."
     };
-    throw new Error(messages[response.status] || "Could not complete the request. Check the API.");
+    const error = new Error(messages[response.status] || "Could not complete the request. Check the API.");
+    error.status = response.status;
+    throw error;
   }
   const text = await response.text();
   return text ? JSON.parse(text) : null;

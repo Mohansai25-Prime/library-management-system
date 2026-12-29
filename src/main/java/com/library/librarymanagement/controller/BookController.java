@@ -7,9 +7,11 @@ import jakarta.servlet.http.HttpSession;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import static com.library.librarymanagement.controller.ReaderController.requireLibrarian;
@@ -36,36 +38,71 @@ public class BookController {
         return repository.findById(id).orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
     }
 
-    private Book save(Book target, Book input) {
-        if (input.getTitle() == null || input.getTitle().isBlank() || input.getAuthor() == null
-                || input.getAuthor().isBlank() || input.getQuantity() < 0) {
+    public record BookInput(String title, String author, String category, String imageUrl,
+                            BigDecimal quantity, Long version) {}
+
+    private String checked(String value, boolean required) {
+        if (value != null) value = value.trim();
+        if ((required && (value == null || value.isBlank())) || (value != null && value.length() > 255)) {
             throw new ResponseStatusException(BAD_REQUEST);
         }
-        target.setTitle(input.getTitle().trim());
-        target.setAuthor(input.getAuthor().trim());
-        target.setCategory(input.getCategory());
-        target.setQuantity(input.getQuantity());
-        target.setImageUrl(input.getImageUrl());
+        return value;
+    }
+
+    private Book save(Book target, BookInput input) {
+        BigDecimal count = input.quantity();
+        if (count == null || count.signum() < 0 || count.compareTo(BigDecimal.valueOf(9999)) > 0
+                || count.stripTrailingZeros().scale() > 0 || (target.getId() == null && count.signum() == 0)) {
+            throw new ResponseStatusException(BAD_REQUEST);
+        }
+        // Include checked-out copies so a return cannot exceed the inventory limit.
+        if (target.getId() != null && count.intValueExact()
+                + loans.countByBookIdAndStatus(target.getId(), "APPROVED") > 9999) {
+            throw new ResponseStatusException(BAD_REQUEST);
+        }
+        target.setTitle(checked(input.title(), true));
+        target.setAuthor(checked(input.author(), true));
+        target.setCategory(checked(input.category(), false));
+        target.setQuantity(count.intValueExact());
+        target.setImageUrl(checked(input.imageUrl(), false));
         return repository.save(target);
     }
 
     @PostMapping
-    public Book addBook(@RequestBody Book book, HttpSession session) {
+    public Book addBook(@RequestBody BookInput book, HttpSession session) {
         requireLibrarian(session);
         return save(new Book(), book);
     }
 
+    private Book lockedBook(Long id) {
+        return repository.findLockedById(id).orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+    }
+
     @PutMapping("/{id}")
-    public Book updateBook(@PathVariable Long id, @RequestBody Book book, HttpSession session) {
+    @Transactional
+    public Book updateBook(@PathVariable Long id, @RequestBody BookInput input, HttpSession session) {
         requireLibrarian(session);
-        return save(getBookById(id), book);
+        Book book = lockedBook(id);
+        // An earlier catalogue snapshot must not undo a checkout or return.
+        if (input.version() != null && !input.version().equals(book.getVersion())) {
+            throw new ResponseStatusException(CONFLICT);
+        }
+        if (input.version() == null && input.quantity() != null
+                && input.quantity().compareTo(BigDecimal.valueOf(book.getQuantity())) != 0
+                && loans.existsByBookId(id)) {
+            throw new ResponseStatusException(CONFLICT);
+        }
+        return save(book, input);
     }
 
     @DeleteMapping("/{id}")
+    @Transactional
     public void deleteBook(@PathVariable Long id, HttpSession session) {
         requireLibrarian(session);
+        // Requests take this same lock before inserting the loan.
+        Book book = lockedBook(id);
         if (loans.existsByBookId(id)) throw new ResponseStatusException(CONFLICT);
-        repository.deleteById(id);
+        repository.delete(book);
     }
 
     @GetMapping("/search/{title}")

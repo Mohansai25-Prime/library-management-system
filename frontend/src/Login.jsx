@@ -26,7 +26,7 @@ export default function Login({ setUser }) {
       <p>Local demo · The first account manages the catalogue. Later accounts are readers.</p>
       <form onSubmit={submit}>
         {registering && <label>Name<input name="name" required maxLength="80" /></label>}
-        <label>Email<input type="email" name="email" required /></label>
+        <label>Email<input type="email" name="email" maxLength="255" required /></label>
         <label>Password<input type="password" name="password" minLength="8" required
           autoComplete={registering ? "new-password" : "current-password"} /></label>
         {error && <p role="alert">{error}</p>}

@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -31,6 +32,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @AutoConfigureMockMvc
 class BorrowConcurrencyTest {
     @Autowired MockMvc mvc;
+    @Autowired JdbcTemplate jdbc;
     @Autowired BookRepository books;
     @Autowired BorrowRepository loans;
     private Long bookId;
@@ -133,5 +135,113 @@ class BorrowConcurrencyTest {
                 .andReturn().getResponse().getStatus()).isEqualTo(200);
         assertThat(request(2)).isEqualTo(200);
         assertThat(copies()).isEqualTo(2);
+    }
+
+    private int deleteBook() throws Exception {
+        return mvc.perform(delete("/books/{id}", bookId).session(session(1, true)))
+                .andReturn().getResponse().getStatus();
+    }
+
+    @Test
+    void deletingAndRequestingTheSameBookCannotLeaveAnOrphan() throws Exception {
+        List<Integer> result = together(this::deleteBook, () -> request(2));
+        if (result.get(0) == 200) {
+            assertThat(result.get(1)).isEqualTo(404);
+            assertThat(loans.existsByBookId(bookId)).isFalse();
+            assertThat(books.existsById(bookId)).isFalse();
+        } else {
+            assertThat(result).containsExactly(409, 200);
+            assertThat(books.existsById(bookId)).isTrue();
+            assertThat(loans.existsByBookId(bookId)).isTrue();
+        }
+    }
+
+    @Test
+    void onlyOneReaderCanTakeTheLastCopy() throws Exception {
+        Book book = books.findById(bookId).orElseThrow();
+        book.setQuantity(1);
+        books.save(book);
+        Long first = pending(2);
+        Long second = pending(3);
+        assertThat(together(() -> approve(first), () -> approve(second))).containsExactlyInAnyOrder(200, 409);
+        assertThat(copies()).isZero();
+    }
+
+    @Test
+    void aStaleCatalogueEditCannotRestoreACheckedOutCopy() throws Exception {
+        String original = mvc.perform(get("/books/{id}", bookId)).andReturn().getResponse().getContentAsString();
+        Long loan = pending(2);
+        assertThat(approve(loan)).isEqualTo(200);
+        assertThat(mvc.perform(put("/books/{id}", bookId).session(session(1, true))
+                .contentType(APPLICATION_JSON).content(original)).andReturn().getResponse().getStatus()).isEqualTo(409);
+        assertThat(copies()).isEqualTo(2);
+        assertThat(deleteBook()).isEqualTo(409);
+        String current = mvc.perform(get("/books/{id}", bookId)).andReturn().getResponse().getContentAsString();
+        assertThat(mvc.perform(put("/books/{id}", bookId).session(session(1, true))
+                .contentType(APPLICATION_JSON).content(current.replace("The Odyssey", "Odyssey")))
+                .andReturn().getResponse().getStatus()).isEqualTo(200);
+        assertThat(books.findById(bookId).orElseThrow().getTitle()).isEqualTo("Odyssey");
+        assertThat(copies()).isEqualTo(2);
+    }
+
+    @Test
+    void booksWithoutAnExplicitVersionCanStillBeCheckedOut() throws Exception {
+        jdbc.update("insert into book (title, author, quantity) values ('Legacy', 'Author', 3)");
+        Book existing = books.findAll().stream().filter(b -> "Legacy".equals(b.getTitle())).findFirst().orElseThrow();
+        bookId = existing.getId();
+        assertThat(existing.getVersion()).isZero();
+        assertThat(approve(pending(2))).isEqualTo(200);
+        assertThat(copies()).isEqualTo(2);
+        assertThat(books.findById(bookId).orElseThrow().getVersion()).isEqualTo(1L);
+    }
+
+    @Test
+    void stockEditsLeaveRoomForCheckedOutCopiesToReturn() throws Exception {
+        Long loan = pending(2);
+        assertThat(approve(loan)).isEqualTo(200);
+        Long version = books.findById(bookId).orElseThrow().getVersion();
+        String edit = """
+                {"title":"The Odyssey","author":"Homer","quantity":9999,"version":%d}
+                """.formatted(version);
+        assertThat(mvc.perform(put("/books/{id}", bookId).session(session(1, true))
+                .contentType(APPLICATION_JSON).content(edit)).andReturn().getResponse().getStatus()).isEqualTo(400);
+        assertThat(mvc.perform(put("/books/{id}", bookId).session(session(1, true))
+                .contentType(APPLICATION_JSON).content(edit.replace("9999", "9998")))
+                .andReturn().getResponse().getStatus()).isEqualTo(200);
+        assertThat(mvc.perform(put("/borrow/return/{id}", loan).session(session(1, true)))
+                .andReturn().getResponse().getStatus()).isEqualTo(200);
+        assertThat(copies()).isEqualTo(9999);
+    }
+
+    @Test
+    void invalidCopyCountsAreNotSilentlyStored() throws Exception {
+        for (String count : List.of("1.5", "0", "-1", "null", "10000")) {
+            String body = """
+                    {"title":"New book","author":"Author","quantity":%s}
+                    """.formatted(count);
+            assertThat(mvc.perform(post("/books").session(session(1, true))
+                    .contentType(APPLICATION_JSON).content(body)).andReturn().getResponse().getStatus())
+                    .as("quantity %s", count).isEqualTo(400);
+        }
+        assertThat(books.count()).isEqualTo(1);
+    }
+
+    @Test
+    void changedSessionCannotSubmitForAnotherReader() throws Exception {
+        assertThat(mvc.perform(post("/borrow/request").session(session(3, false))
+                .header("X-Library-Account", "2").contentType(APPLICATION_JSON)
+                .content("{\"bookId\":" + bookId + "}")).andReturn().getResponse().getStatus()).isEqualTo(401);
+        assertThat(loans.findAll()).isEmpty();
+    }
+
+    @Test
+    void invalidRegistrationDoesNotCreateAnAccount() throws Exception {
+        for (String email : List.of("@", "name@", "a b@example.test", "a".repeat(256) + "@test")) {
+            String body = """
+                    {"name":"Example","email":"%s","password":"sample-only"}
+                    """.formatted(email);
+            assertThat(mvc.perform(post("/readers/register").contentType(APPLICATION_JSON).content(body))
+                    .andReturn().getResponse().getStatus()).isEqualTo(400);
+        }
     }
 }

@@ -1,5 +1,6 @@
 package com.library.librarymanagement.model;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -13,7 +14,9 @@ public class Book {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // Existing catalogue rows also need a starting version when Hibernate adds this column.
     @Version
+    @Column(nullable = false, columnDefinition = "bigint default 0")
     private Long version;
 
     private String title;
@@ -28,6 +31,10 @@ public class Book {
 
     public Long getId() {
         return id;
+    }
+
+    public Long getVersion() {
+        return version;
     }
 
     public void setId(Long id) {

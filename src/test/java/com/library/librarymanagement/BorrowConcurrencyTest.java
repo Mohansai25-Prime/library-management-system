@@ -1,0 +1,137 @@
+package com.library.librarymanagement;
+
+import com.library.librarymanagement.controller.ReaderController.Account;
+import com.library.librarymanagement.model.Book;
+import com.library.librarymanagement.model.Borrow;
+import com.library.librarymanagement.repository.BookRepository;
+import com.library.librarymanagement.repository.BorrowRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:borrowtest;LOCK_TIMEOUT=10000",
+        "spring.datasource.username=sa", "spring.datasource.password=",
+        "spring.jpa.hibernate.ddl-auto=create-drop"
+})
+@AutoConfigureMockMvc
+class BorrowConcurrencyTest {
+    @Autowired MockMvc mvc;
+    @Autowired BookRepository books;
+    @Autowired BorrowRepository loans;
+    private Long bookId;
+
+    @BeforeEach
+    void setUp() {
+        loans.deleteAll();
+        books.deleteAll();
+        Book book = new Book();
+        book.setTitle("The Odyssey");
+        book.setAuthor("Homer");
+        book.setQuantity(3);
+        bookId = books.save(book).getId();
+    }
+
+    private MockHttpSession session(long id, boolean librarian) {
+        var session = new MockHttpSession();
+        session.setAttribute("account", new Account(id, "User " + id, librarian));
+        return session;
+    }
+
+    private int request(long reader) throws Exception {
+        return mvc.perform(post("/borrow/request").session(session(reader, false))
+                        .contentType(APPLICATION_JSON).content("{\"bookId\":" + bookId + "}"))
+                .andReturn().getResponse().getStatus();
+    }
+
+    private int approve(Long id) throws Exception {
+        return mvc.perform(put("/borrow/approve/{id}", id).session(session(1, true)))
+                .andReturn().getResponse().getStatus();
+    }
+
+    private int copies() {
+        return books.findById(bookId).orElseThrow().getQuantity();
+    }
+
+    private Long pending(long reader) {
+        Borrow loan = new Borrow();
+        loan.setBookId(bookId);
+        loan.setReaderId(reader);
+        loan.setStatus("REQUESTED");
+        return loans.save(loan).getId();
+    }
+
+    // Each request has its own session and transaction, even for the same account.
+    private List<Integer> together(Callable<Integer> first, Callable<Integer> second) throws Exception {
+        var start = new CyclicBarrier(2);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var a = pool.submit(() -> { start.await(5, TimeUnit.SECONDS); return first.call(); });
+            var b = pool.submit(() -> { start.await(5, TimeUnit.SECONDS); return second.call(); });
+            return List.of(a.get(15, TimeUnit.SECONDS), b.get(15, TimeUnit.SECONDS));
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void simultaneousRequestsCreateOnlyOnePendingLoan() throws Exception {
+        assertThat(together(() -> request(2), () -> request(2))).containsExactlyInAnyOrder(200, 409);
+        assertThat(loans.findAll()).extracting(Borrow::getStatus).containsExactly("REQUESTED");
+        assertThat(copies()).isEqualTo(3);
+    }
+
+    @Test
+    void preexistingDuplicatesCannotBothBeApproved() throws Exception {
+        Long first = pending(2);
+        Long duplicate = pending(2);
+        assertThat(approve(first)).isEqualTo(200);
+        assertThat(approve(duplicate)).isEqualTo(409);
+        assertThat(copies()).isEqualTo(2);
+        assertThat(loans.findById(duplicate).orElseThrow().getStatus()).isEqualTo("REQUESTED");
+    }
+
+    @Test
+    void simultaneousApprovalsOfDuplicateRequestsTakeOnlyOneCopy() throws Exception {
+        Long first = pending(2);
+        Long duplicate = pending(2);
+        assertThat(together(() -> approve(first), () -> approve(duplicate))).containsExactlyInAnyOrder(200, 409);
+        assertThat(loans.findAll()).extracting(Borrow::getStatus).containsExactlyInAnyOrder("APPROVED", "REQUESTED");
+        assertThat(copies()).isEqualTo(2);
+    }
+
+    @Test
+    void approvingTheSameRequestTwiceConcurrentlyTakesOneCopy() throws Exception {
+        Long id = pending(2);
+        assertThat(together(() -> approve(id), () -> approve(id))).containsExactlyInAnyOrder(200, 409);
+        assertThat(copies()).isEqualTo(2);
+    }
+
+    @Test
+    void otherReadersCanBorrowAndTheOriginalReaderCanBorrowAgainAfterReturn() throws Exception {
+        Long first = pending(2);
+        assertThat(approve(first)).isEqualTo(200);
+        assertThat(request(2)).isEqualTo(409);
+        assertThat(request(3)).isEqualTo(200);
+        assertThat(approve(loans.findByReaderId(3L).get(0).getId())).isEqualTo(200);
+        assertThat(copies()).isEqualTo(1);
+        assertThat(mvc.perform(put("/borrow/return/{id}", first).session(session(1, true)))
+                .andReturn().getResponse().getStatus()).isEqualTo(200);
+        assertThat(request(2)).isEqualTo(200);
+        assertThat(copies()).isEqualTo(2);
+    }
+}

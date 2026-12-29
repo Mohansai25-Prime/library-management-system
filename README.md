@@ -49,12 +49,12 @@ Approval and return require a librarian account. Each action updates the loan an
 
 ## Run locally
 
-These commands use Git, npm and Node.js 22.x (22.12 or later). For the full app, also install JDK 17 or 21 and Maven 3.9. H2 is included.
+These commands use Git, npm and Node.js 24 LTS. For the full app, also install JDK 17 or 21 and Maven 3.9. H2 is included.
 
 ```bash
 git clone https://github.com/Mohansai25-Prime/library-management-system.git
 cd library-management-system
-npm --prefix frontend install
+npm --prefix frontend ci
 ```
 
 ### Sample data only

@@ -26,12 +26,13 @@ public class BorrowController {
         this.books = books;
     }
 
-    private Book book(Long id) {
-        return books.findById(id).orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+    // Serialize changes per book, including the check before inserting a new request.
+    private Book lockedBook(Long id) {
+        return books.findLockedById(id).orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
     }
 
-    private Borrow request(Long id, String expectedStatus) {
-        Borrow loan = repository.findById(id).orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+    private Borrow lockedLoan(Long id, String expectedStatus) {
+        Borrow loan = repository.findLockedById(id).orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
         if (!expectedStatus.equals(loan.getStatus())) throw new ResponseStatusException(CONFLICT);
         return loan;
     }
@@ -43,7 +44,7 @@ public class BorrowController {
     public Borrow requestBorrow(@RequestBody NewRequest input, HttpSession session) {
         Long readerId = current(session).id();
         if (input.bookId() == null) throw new ResponseStatusException(BAD_REQUEST);
-        Book book = book(input.bookId());
+        Book book = lockedBook(input.bookId());
         if (book.getQuantity() == 0 || repository.existsByBookIdAndReaderIdAndStatusIn(
                 book.getId(), readerId, List.of("REQUESTED", "APPROVED"))) {
             throw new ResponseStatusException(CONFLICT);
@@ -65,9 +66,13 @@ public class BorrowController {
     @Transactional
     public Borrow approve(@PathVariable Long id, HttpSession session) {
         requireLibrarian(session);
-        Borrow loan = request(id, "REQUESTED");
-        Book book = book(loan.getBookId());
-        if (book.getQuantity() == 0) throw new ResponseStatusException(CONFLICT);
+        Borrow loan = lockedLoan(id, "REQUESTED");
+        Book book = lockedBook(loan.getBookId());
+        // Duplicate pending requests may already exist from before locking was added.
+        if (book.getQuantity() == 0 || repository.existsByBookIdAndReaderIdAndStatusIn(
+                book.getId(), loan.getReaderId(), List.of("APPROVED"))) {
+            throw new ResponseStatusException(CONFLICT);
+        }
         book.setQuantity(book.getQuantity() - 1);
         loan.setBorrowDate(LocalDate.now());
         loan.setStatus("APPROVED");
@@ -78,8 +83,8 @@ public class BorrowController {
     @Transactional
     public Borrow returnBook(@PathVariable Long id, HttpSession session) {
         requireLibrarian(session);
-        Borrow loan = request(id, "APPROVED");
-        Book book = book(loan.getBookId());
+        Borrow loan = lockedLoan(id, "APPROVED");
+        Book book = lockedBook(loan.getBookId());
         book.setQuantity(book.getQuantity() + 1);
         loan.setReturnDate(LocalDate.now());
         loan.setStatus("RETURNED");

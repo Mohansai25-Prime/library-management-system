@@ -55,6 +55,23 @@ async function testDemo() {
       await button("Reader").waitFor();
       assert.equal(await page.getByRole("article").count(), 4);
       assert.equal(await loan.count(), 0);
+      // A partial save must recover, and a legacy duplicate must not use a second copy.
+      await page.evaluate(() => sessionStorage.setItem("library-desk.demo.v1",
+        JSON.stringify({ librarian: false, books: [null], requests: [] })));
+      await page.reload();
+      await book.waitFor();
+      await page.evaluate(() => {
+        const key = "library-desk.demo.v1";
+        const state = JSON.parse(sessionStorage.getItem(key));
+        state.librarian = true;
+        state.requests.push({ id: 9, readerId: 2, bookId: 2, status: "REQUESTED" });
+        sessionStorage.setItem(key, JSON.stringify(state));
+      });
+      await page.reload();
+      const duplicate = page.getByRole("row").filter({ hasText: "The Time Machine" }).filter({ hasText: "REQUESTED" });
+      await duplicate.getByRole("button", { name: "Approve" }).click();
+      await page.getByRole("alert").filter({ hasText: "already has a copy" }).waitFor();
+      await page.getByRole("article").filter({hasText: "The Time Machine"}).getByText("Available copies · 2").waitFor();
       await page.close();
       console.log("Passed the no-sign-up demo flow at " + width + "px.");
     }

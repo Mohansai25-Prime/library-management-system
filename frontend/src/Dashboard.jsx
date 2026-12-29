@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Books from "./Books";
 import AddBook from "./AddBook";
 import AdminDashboard from "./AdminDashboard";
@@ -10,23 +10,39 @@ export default function Dashboard({ user, setUser }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  const inFlight = useRef(false);
+
   async function run(path, method, data) {
+    if (inFlight.current) return false;
+    inFlight.current = true;
     setBusy(true);
     setError("");
+    let saved = false;
     try {
-      if (path) await api(path, method, data);
+      if (path) {
+        await api(path, method, data, user.id);
+        saved = true;
+      }
       if (path === "/readers/logout") {
         setUser(null);
         return true;
       }
-      const [catalogue, loans] = await Promise.all([api("/books"), api("/borrow/all")]);
+      const [catalogue, loans] = await Promise.all([
+        api("/books"), api("/borrow/all", "GET", undefined, user.id)
+      ]);
       setBooks(catalogue);
       setRequests(loans);
       return true;
     } catch (err) {
-      setError(err.message);
-      return false;
+      if (err.status === 401) {
+        setUser(null);
+        return false;
+      }
+      // The write and the subsequent refresh can succeed or fail independently.
+      setError(saved ? "Changes saved. Refresh to see the latest catalogue and loans." : err.message);
+      return saved;
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }
@@ -43,7 +59,7 @@ export default function Dashboard({ user, setUser }) {
         </div>
         <div className="actions">
           <button disabled={busy} onClick={() => run()}>Refresh</button>
-          <button className="secondary" onClick={() => run("/readers/logout", "POST")}>Sign out</button>
+          <button className="secondary" disabled={busy} onClick={() => run("/readers/logout", "POST")}>Sign out</button>
         </div>
       </header>
       <div className="totals">

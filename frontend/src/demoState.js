@@ -26,11 +26,35 @@ export function sampleLibrary() {
   };
 }
 
+// Recover from incomplete saves instead of rendering broken book or loan rows.
+function validLibrary(state) {
+  if (typeof state?.librarian !== "boolean" || !Array.isArray(state.books)
+      || !Array.isArray(state.requests)) return false;
+  const id = value => Number.isSafeInteger(value) && value > 0;
+  const books = new Set();
+  const loans = new Set();
+  for (const b of state.books) {
+    if (!id(b?.id) || books.has(b.id) || ![b.title, b.author, b.category].every(v => typeof v === "string")
+        || !Number.isSafeInteger(b.quantity) || b.quantity < 0 || b.quantity > 9999) return false;
+    books.add(b.id);
+  }
+  for (const r of state.requests) {
+    if (!id(r?.id) || loans.has(r.id) || !id(r.readerId) || !books.has(r.bookId)
+        || !["REQUESTED", "APPROVED", "RETURNED"].includes(r.status)
+        || ![r.borrowDate, r.returnDate].every(v => v == null || typeof v === "string")) return false;
+    loans.add(r.id);
+  }
+  return true;
+}
+
+function nextId(rows) {
+  return rows.reduce((max, row) => Math.max(max, row.id), 0) + 1;
+}
+
 export function loadLibrary() {
   try {
     const state = JSON.parse(sessionStorage.getItem(key));
-    if (typeof state?.librarian === "boolean" && Array.isArray(state.books)
-      && Array.isArray(state.requests)) return state;
+    if (validLibrary(state)) return state;
   } catch { /* Storage may be unavailable in private browsing. */ }
   return sampleLibrary();
 }
@@ -53,7 +77,7 @@ export function changeLibrary(state, path, body) {
     if (requests.some(r => r.bookId === book.id && r.readerId === readerId && r.status !== "RETURNED")) {
       throw new Error("You already have a request or loan for this title.");
     }
-    const loan = { id: requests.length + 1, bookId: book.id, readerId, status: "REQUESTED" };
+    const loan = { id: nextId(requests), bookId: book.id, readerId, status: "REQUESTED" };
     return { ...state, requests: [...requests, loan] };
   }
 
@@ -66,7 +90,7 @@ export function changeLibrary(state, path, body) {
     if (!Number.isSafeInteger(body.quantity) || body.quantity < 1 || body.quantity > 9999) {
       throw new Error("Enter between 1 and 9,999 copies.");
     }
-    const book = { id: books.length + 1, title, author, category, quantity: body.quantity };
+    const book = { id: nextId(books), title, author, category, quantity: body.quantity };
     return { ...state, books: [...books, book] };
   }
 
@@ -78,6 +102,10 @@ export function changeLibrary(state, path, body) {
     throw new Error("This loan has already changed.");
   }
   const book = books.find(b => b.id === loan.bookId);
+  if (approve && requests.some(r => r.bookId === loan.bookId && r.readerId === loan.readerId
+      && r.status === "APPROVED")) {
+    throw new Error("This reader already has a copy of this book.");
+  }
   if (approve && !book.quantity) throw new Error("All copies are on loan.");
   const change = approve ? { status: "APPROVED", borrowDate: date() }
     : { status: "RETURNED", returnDate: date() };

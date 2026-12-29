@@ -55,6 +55,11 @@ public class BookController {
                 || count.stripTrailingZeros().scale() > 0 || (target.getId() == null && count.signum() == 0)) {
             throw new ResponseStatusException(BAD_REQUEST);
         }
+        // Include checked-out copies so a return cannot exceed the inventory limit.
+        if (target.getId() != null && count.intValueExact()
+                + loans.countByBookIdAndStatus(target.getId(), "APPROVED") > 9999) {
+            throw new ResponseStatusException(BAD_REQUEST);
+        }
         target.setTitle(checked(input.title(), true));
         target.setAuthor(checked(input.author(), true));
         target.setCategory(checked(input.category(), false));

@@ -39,7 +39,7 @@ The API locks the book while checking and saving a request. A second request for
 
 ### Editing the catalogue
 
-- Add new books with a whole number of copies from 1 to 9,999. An existing title may have zero available copies.
+- Add new books with a whole number of copies from 1 to 9,999. An existing title may have zero available copies. The limit of 9,999 includes copies currently on loan.
 - For `PUT /books/{id}`, fetch the latest book and include its `version` in the update. A stale version returns HTTP 409. Once a title has loan history, changing its available count requires the current version.
 - A book with loan history cannot be deleted. A simultaneous request and deletion cannot both succeed.
 - The dashboard sends the displayed account ID with each loan action. If another tab signs in as someone else, the API rejects the stale action and the dashboard returns to sign-in.
